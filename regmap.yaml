@@ -1,0 +1,45 @@
+ip: dac
+contract: { aw: 8, dw: 32 }
+base: 0x10035000
+size: 0x100
+regs:
+  - name: ctrl
+    offset: 0x00
+    desc: Control ([0] enable, [1] dds_en, [2] irq_en)
+    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 1 }]
+  - name: pcm_in
+    offset: 0x04
+    desc: Unsigned 12-bit DAC level (0..4095)
+    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 2048 }]
+  - name: dds_ftw
+    offset: 0x08
+    desc: 24-bit DDS phase increment word
+    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 0x010000 }]
+  - name: dds_wave
+    offset: 0x0C
+    desc: DDS waveform select (0 saw, 1 tri, 2 square)
+    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 0 }]
+  - name: sdm_out
+    offset: 0x10
+    desc: PDM pulse density accumulator ([0] bit, [15:4] ones_in_window)
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: dds_out
+    offset: 0x14
+    desc: Current 12-bit DDS amplitude sample
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: sts
+    offset: 0x18
+    desc: Status ([0] active, [1] win_done)
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: arch_id
+    offset: 0xF4
+    desc: Architecture identifier
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: cap
+    offset: 0xF8
+    desc: Hardware capability mask
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: version
+    offset: 0xFC
+    desc: IP version identifier
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]

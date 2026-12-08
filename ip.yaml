@@ -1,0 +1,55 @@
+name: dac
+version: 0.1.0
+spec: '0.3'
+kind: ip
+lang: bsv
+identity:
+  slug: dac-xirang-bsv
+  display_name: Multi-Channel Sigma-Delta DAC and DDS
+  summary: 1st-order Sigma-Delta PDM DAC with programmable channels and optional 24-bit DDS waveform generator.
+  category: analog
+  subcategories:
+  - dac
+  - sdm
+  ip_family: dac
+  integration_profile:
+  - apb4-slave
+  maturity: simulated
+contract:
+  version: 1
+  ctrl:
+    shape: flat
+    aw: 8
+    dw: 32
+  irq:
+  - name: irq
+    kind: level
+params:
+  channels:
+    type: int
+    default: 2
+    range: [1, 4]
+features:
+  dds:
+    type: bool
+    default: true
+    desc: Enable 24-bit DDS phase accumulator (saw/tri/square waveforms)
+test:
+  unused: []
+  extra:
+  - channels: 1
+    dds: false
+  - channels: 4
+    dds: true
+emit:
+- kind: bsv
+  package: Dac
+  module: mkDac
+  config_type: DacCfg
+  interface: DacIfc
+  ctrl: regs
+- kind: verilog-flat
+  bus: apb4
+deps:
+  hwcore: ^0.1
+  amba: ^0.1
