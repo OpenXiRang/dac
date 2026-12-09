@@ -1,0 +1,78 @@
+package Dac(
+  DacCfg(..),
+  DacIfc(..),
+  mkDac
+) where
+
+import ConfigReg
+import RegIf
+import DacRegs
+import Sdm
+
+struct DacCfg =
+  dds :: Bool
+
+interface (DacIfc :: # -> # -> # -> *) aw dw channels =
+  regs :: RegIf aw dw
+  irq  :: Bool {-# always_ready #-}
+
+ddsSample :: Bit 2 -> Bit 24 -> Bit 12
+ddsSample wave phase =
+  let top :: Bit 12 = phase[23:12]
+      sgn :: Bit 1  = phase[23:23]
+  in case wave of
+       2 -> if sgn == 1 then 4095 else 0
+       1 -> if sgn == 1 then (invert top) << 1 else top << 1
+       _ -> top
+
+mkDac :: (IsModule m c, Mul (TDiv dw 8) 8 dw, Add _a 8 aw, Add _w0 32 dw) =>
+         DacCfg -> m (DacIfc aw dw channels)
+mkDac cfg =
+  module
+    r :: DacRegsIfc aw dw <- liftModule mkDacRegs
+
+    phaseR   :: Reg (Bit 24) <- mkConfigReg 0
+    sdmAccR  :: Reg (Bit 12) <- mkConfigReg 0
+    sdmBitR  :: Reg (Bit 1)  <- mkConfigReg 0
+    onesR    :: Reg (Bit 12) <- mkConfigReg 0
+    lastWinR :: Reg (Bit 12) <- mkConfigReg 0
+    winCntR  :: Reg (Bit 6)  <- mkConfigReg 0
+    winDoneR :: Reg Bool     <- mkConfigReg False
+
+    let nCh :: Integer = valueOf channels
+        nc16 :: Bit 16 = fromInteger nCh
+        ddsVal :: Bit 12 = ddsSample r.dds_wave[1:0] phaseR
+        useDds :: Bool = cfg.dds && r.ctrl[1:1] == 1
+        targetLvl :: Bit 12 = if useDds then ddsVal else r.pcm_in[11:0]
+        ddsOut32 :: Bit 32 = if cfg.dds then zeroExtend ddsVal else 0
+
+    rules
+      {-# ASSERT fire when enabled #-}
+      {-# ASSERT no implicit conditions #-}
+      "drive_regs": when True ==> action
+        r.arch_id_in 0x06000075
+        r.cap_in ((0 :: Bit 15) ++ pack cfg.dds ++ nc16)
+        r.version_in 0x00010000
+        r.sdm_out_in ((0 :: Bit 16) ++ lastWinR ++ (0 :: Bit 3) ++ sdmBitR)
+        r.dds_out_in ddsOut32
+        r.sts_in ((0 :: Bit 30) ++ pack winDoneR ++ r.ctrl[0:0])
+
+      "step_dac": when r.ctrl[0:0] == 1 ==> action
+        if useDds then phaseR := phaseR + r.dds_ftw[23:0] else noAction
+        let (pulse, nxAcc) = sdm1Step sdmAccR targetLvl
+            outBit :: Bit 1 = pack pulse
+            nxOnes :: Bit 12 = onesR + zeroExtend outBit
+        sdmBitR := outBit
+        sdmAccR := nxAcc
+        if winCntR == 31 then action
+          lastWinR := nxOnes
+          onesR    := 0
+          winCntR  := 0
+          winDoneR := True
+        else action
+          onesR   := nxOnes
+          winCntR := winCntR + 1
+
+    interface
+      regs = r.regs
+      irq  = winDoneR && r.ctrl[2:2] == 1

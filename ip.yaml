@@ -2,7 +2,7 @@ name: dac
 version: 0.1.0
 spec: '0.3'
 kind: ip
-lang: bsv
+lang: bh
 identity:
   slug: dac-xirang-bsv
   display_name: Multi-Channel Sigma-Delta DAC and DDS
